@@ -1,0 +1,483 @@
+# Cedar Crown Hotel – MongoDB Hospitality Database Project
+
+**Student:** Manjeet Kumar  
+**Roll Number:** 075031  
+**Domain:** Hospitality Management  
+**Database:** MongoDB  
+**Platform:** MongoDB Atlas  
+
+---
+
+## 1. Project Overview
+
+This project demonstrates the development of a MongoDB database for a fictional hotel named Cedar Crown Hotel.
+
+The main objective is to understand how NoSQL databases can be used to store, organise, clean, validate and analyse hospitality-related information.
+
+The project uses five collections:
+
+1. Guests
+2. Rooms
+3. Reservations
+4. Service Requests
+5. Payments
+
+All records are synthetic and created exclusively for academic purposes.
+
+## 2. Database Structure
+
+| Collection | Description | Raw Records | Cleaned Records |
+|---|---|---:|---:|
+| guests | Guest personal and contact information | 5 | 4 |
+| rooms | Room number, category, capacity and price | 5 | 5 |
+| reservations | Guest bookings and stay details | 7 | 3 |
+| service_requests | Housekeeping, laundry, maintenance and room service | 5 | 3 |
+| payments | Payment amounts, dates and methods | 5 | 3 |
+| **Total** | | **27** | **18** |
+
+## 3. Data Analysis Before Cleaning
+
+The original dataset was intentionally designed with data-quality problems to demonstrate practical data-cleaning operations.
+
+### 3.1 Guests Collection
+
+Five guest records were initially available.
+
+Issues identified:
+- G001 and G005 contained identical guest details.
+- G002 had an email address with uppercase characters.
+- G003 had a missing phone number.
+
+Actions:
+- Retained G001 and removed duplicate G005.
+- Converted G002's email address to lowercase.
+- Retained G003 because the phone number was optional.
+
+### 3.2 Rooms Collection
+
+Five room records were available.
+
+Room categories included:
+- Standard
+- Deluxe
+- Suite
+
+No duplicate room records or invalid room capacities were identified. All five records were retained.
+
+### 3.3 Reservations Collection
+
+Seven reservation records were initially available.
+
+Issues identified:
+
+| Reservation ID | Problem | Action |
+|---|---|---|
+| R001 | Valid reservation | Retained |
+| R002 | Guest count stored as string and status capitalisation inconsistent | Corrected and retained |
+| R003 | Five guests booked in a room with capacity four | Quarantined |
+| R004 | Check-out date earlier than check-in date | Quarantined |
+| R005 | Valid reservation | Retained |
+| R006 | Guest reference G999 does not exist | Quarantined |
+| R007 | Duplicate of R002 | Removed |
+
+Final retained reservations: R001, R002 and R005.
+
+### 3.4 Service Requests Collection
+
+Five service requests were initially available.
+
+Issues identified:
+
+- S001 used lowercase service type "housekeeping".
+- S002 used inconsistent capitalisation in "Room service".
+- S003 was associated with invalid reservation R003 and used the status "in progress".
+- S005 referred to a non-existent reservation R999.
+
+Actions:
+- Standardised service labels.
+- Removed S005 because its reservation reference was invalid.
+- Removed S003 because its associated reservation was quarantined.
+- Retained S001, S002 and S004.
+
+### 3.5 Payments Collection
+
+Five payment records were initially available.
+
+Issues identified:
+
+| Payment ID | Problem | Action |
+|---|---|---|
+| P001 | UPI stored in uppercase | Standardised to lowercase |
+| P002 | Amount 11400 stored as a string | Converted to numeric |
+| P003 | Negative payment amount of -500 | Quarantined |
+| P004 | Valid payment | Retained |
+| P005 | Reservation reference R888 does not exist | Removed |
+
+Final retained payments: P001, P002 and P004.
+
+---
+
+## 4. Data Cleaning Summary
+
+| Issue | Cleaning operation |
+|---|---|
+| Duplicate guest | Removed G005 |
+| Email inconsistency | Converted email to lowercase |
+| Missing phone | Retained null because it was optional |
+| Incorrect numeric type | Converted R002 guest count to integer |
+| Duplicate reservation | Removed R007 |
+| Invalid guest count | Quarantined R003 |
+| Invalid date range | Quarantined R004 |
+| Broken guest reference | Quarantined R006 |
+| Inconsistent service labels | Standardised service names |
+| Broken service reference | Removed S005 |
+| Negative payment | Quarantined P003 |
+| Incorrect payment data type | Converted P002 amount to numeric |
+| Broken payment reference | Removed P005 |
+
+### Before and After Record Counts
+
+| Collection | Before Cleaning | After Cleaning |
+|---|---:|---:|
+| Guests | 5 | 4 |
+| Rooms | 5 | 5 |
+| Reservations | 7 | 3 |
+| Service Requests | 5 | 3 |
+| Payments | 5 | 3 |
+| **Total** | **27** | **18** |
+
+Note: Quarantined records are excluded from the final cleaned dataset. They should be preserved separately if an audit trail is required.
+
+---
+
+## 5. Final Business Analysis
+
+The cleaned dataset contains three valid reservations.
+
+### Key observations
+
+- Total paid amount: ₹21,800.
+- Total room nights booked: 7.
+- R002 generated the highest payment of ₹11,400.
+- Two reservations have confirmed status.
+- One reservation has checked-out status.
+- Two service requests are completed.
+- One service request remains open.
+
+### Business interpretation
+
+The hotel can use this database to monitor bookings, room utilisation, guest activity, service requests and payment transactions.
+
+The payment records can help the hotel understand revenue collected against reservations, while service request information can support operational monitoring.
+
+---
+
+## 6. MongoDB Commands
+
+The following commands demonstrate database creation, collection creation, insertion, querying, aggregation and relationship management.
+
+### 6.1 Create Database
+
+```javascript
+use cedar_crown_hotel
+```
+
+### 6.2 Create Collections
+
+```javascript
+db.createCollection("guests")
+db.createCollection("rooms")
+db.createCollection("reservations")
+db.createCollection("service_requests")
+db.createCollection("payments")
+```
+
+### 6.3 Insert Cleaned Guest Records
+
+```javascript
+db.guests.insertMany([
+  {_id:"G001",full_name:"Aarav Mehta",email:"aarav.mehta@example.com",phone:"9876543210"},
+  {_id:"G002",full_name:"Priya Sharma",email:"priya.sharma@example.com",phone:"9876501234"},
+  {_id:"G003",full_name:"Rohan Verma",email:"rohan.verma@example.com",phone:null},
+  {_id:"G004",full_name:"Sara Khan",email:"sara.khan@example.com",phone:"9123456780"}
+])
+```
+
+### 6.4 Insert Room Records
+
+```javascript
+db.rooms.insertMany([
+  {_id:"RM101",room_number:"101",category:"Standard",capacity:2,nightly_rate_inr:2500},
+  {_id:"RM102",room_number:"102",category:"Deluxe",capacity:3,nightly_rate_inr:3800},
+  {_id:"RM201",room_number:"201",category:"Suite",capacity:4,nightly_rate_inr:6500},
+  {_id:"RM202",room_number:"202",category:"Deluxe",capacity:3,nightly_rate_inr:4000},
+  {_id:"RM301",room_number:"301",category:"Standard",capacity:2,nightly_rate_inr:2700}
+])
+```
+
+### 6.5 Insert Reservation Records
+
+```javascript
+db.reservations.insertMany([
+  {_id:"R001",guest_id:"G001",room_id:"RM101",
+   check_in:ISODate("2026-11-01"),check_out:ISODate("2026-11-03"),
+   guests_count:2,status:"confirmed"},
+
+  {_id:"R002",guest_id:"G002",room_id:"RM102",
+   check_in:ISODate("2026-11-05"),check_out:ISODate("2026-11-08"),
+   guests_count:2,status:"confirmed"},
+
+  {_id:"R005",guest_id:"G001",room_id:"RM301",
+   check_in:ISODate("2026-11-20"),check_out:ISODate("2026-11-22"),
+   guests_count:1,status:"checked_out"}
+])
+```
+
+### 6.6 Insert Service Requests
+
+```javascript
+db.service_requests.insertMany([
+  {_id:"S001",reservation_id:"R001",service_type:"Housekeeping",
+   request_date:ISODate("2026-11-02"),status:"completed"},
+
+  {_id:"S002",reservation_id:"R002",service_type:"Room Service",
+   request_date:ISODate("2026-11-06"),status:"open"},
+
+  {_id:"S004",reservation_id:"R005",service_type:"Maintenance",
+   request_date:ISODate("2026-11-21"),status:"completed"}
+])
+```
+
+### 6.7 Insert Payment Records
+
+```javascript
+db.payments.insertMany([
+  {_id:"P001",reservation_id:"R001",amount_inr:5000,
+   method:"upi",payment_date:ISODate("2026-11-01"),status:"paid"},
+
+  {_id:"P002",reservation_id:"R002",amount_inr:11400,
+   method:"card",payment_date:ISODate("2026-11-05"),status:"paid"},
+
+  {_id:"P004",reservation_id:"R005",amount_inr:5400,
+   method:"cash",payment_date:ISODate("2026-11-20"),status:"paid"}
+])
+```
+
+---
+
+## 7. Basic MongoDB Queries
+
+### Display all reservations
+
+```javascript
+db.reservations.find()
+```
+
+### Find confirmed reservations
+
+```javascript
+db.reservations.find({status:"confirmed"})
+```
+
+### Find Deluxe rooms
+
+```javascript
+db.rooms.find({category:"Deluxe"})
+```
+
+### Display only guest names and emails
+
+```javascript
+db.guests.find(
+  {},
+  {_id:0,full_name:1,email:1}
+)
+```
+
+### Sort rooms by highest price
+
+```javascript
+db.rooms.find().sort({nightly_rate_inr:-1})
+```
+
+### Count checked-out reservations
+
+```javascript
+db.reservations.countDocuments({status:"checked_out"})
+```
+
+### Find rooms costing more than ₹3,000
+
+```javascript
+db.rooms.find({nightly_rate_inr:{$gt:3000}})
+```
+
+### Count rooms by category
+
+```javascript
+db.rooms.aggregate([
+  {$group:{_id:"$category",total_rooms:{$sum:1}}}
+])
+```
+
+---
+
+## 8. Relationship-Based Queries Using $lookup
+
+### Join reservations with guest information
+
+```javascript
+db.reservations.aggregate([
+  {
+    $lookup:{
+      from:"guests",
+      localField:"guest_id",
+      foreignField:"_id",
+      as:"guest"
+    }
+  },
+  {$unwind:"$guest"},
+  {
+    $project:{
+      reservation_id:"$_id",
+      guest_name:"$guest.full_name",
+      guest_email:"$guest.email",
+      status:1
+    }
+  }
+])
+```
+
+### Join reservations with room information
+
+```javascript
+db.reservations.aggregate([
+  {
+    $lookup:{
+      from:"rooms",
+      localField:"room_id",
+      foreignField:"_id",
+      as:"room"
+    }
+  },
+  {$unwind:"$room"},
+  {
+    $project:{
+      reservation_id:"$_id",
+      room_number:"$room.room_number",
+      category:"$room.category",
+      nightly_rate:"$room.nightly_rate_inr"
+    }
+  }
+])
+```
+
+### Calculate total payment by reservation
+
+```javascript
+db.payments.aggregate([
+  {$match:{status:"paid"}},
+  {
+    $group:{
+      _id:"$reservation_id",
+      total_paid_inr:{$sum:"$amount_inr"}
+    }
+  },
+  {$sort:{total_paid_inr:-1}}
+])
+```
+
+### Count service requests for each reservation
+
+```javascript
+db.reservations.aggregate([
+  {
+    $lookup:{
+      from:"service_requests",
+      localField:"_id",
+      foreignField:"reservation_id",
+      as:"requests"
+    }
+  },
+  {
+    $project:{
+      status:1,
+      request_count:{$size:"$requests"}
+    }
+  }
+])
+```
+
+---
+
+## 9. Data Quality Validation Queries
+
+### Identify duplicate guest emails
+
+```javascript
+db.guests.aggregate([
+  {
+    $group:{
+      _id:{$toLower:"$email"},
+      count:{$sum:1},
+      guest_ids:{$push:"$_id"}
+    }
+  },
+  {$match:{count:{$gt:1}}}
+])
+```
+
+### Find missing phone numbers
+
+```javascript
+db.guests.find({
+  $or:[
+    {phone:null},
+    {phone:{$exists:false}}
+  ]
+})
+```
+
+### Find invalid date ranges
+
+```javascript
+db.reservations.find({
+  $expr:{$gte:["$check_in","$check_out"]}
+})
+```
+
+### Find negative payment amounts
+
+```javascript
+db.payments.find({
+  amount_inr:{$lte:0}
+})
+```
+
+---
+
+## 10. Database Relationships
+
+| Parent Collection | Child Collection | Relationship |
+|---|---|---|
+| Guests | Reservations | One-to-Many |
+| Rooms | Reservations | One-to-Many |
+| Reservations | Service Requests | One-to-Many |
+| Reservations | Payments | One-to-Many |
+
+The project uses references rather than duplicating guest and room information in every reservation.
+
+For example, `reservations.guest_id` refers to `guests._id`.
+
+---
+
+## 11. Conclusion
+
+The Cedar Crown Hotel project demonstrates how MongoDB can support hotel management through document-based data storage and relationship-aware queries.
+
+The original dataset contained 27 records across five collections. After data cleaning and validation, 18 records remained in the cleaned dataset.
+
+The project demonstrates the importance of data quality, accurate references, consistent data types and valid business records. It also shows how MongoDB aggregation and `$lookup` can help generate useful information for hotel management.
+
+**Project prepared by:** Manjeet Kumar  
+**Roll Number:** 075031
