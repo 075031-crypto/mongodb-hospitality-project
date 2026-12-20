@@ -1,0 +1,910 @@
+{
+  "assignment": {
+    "title": "MongoDB Basics and Data Preparation – Hospitality Sector",
+    "domain": "Hospitality / Hotel Operations",
+    "hotel_name": "Cedar Crown Hotel (fictional)",
+    "student_note": "All records are synthetic and created only for academic practice. They do not represent a real hotel, guest, employee, or transaction.",
+    "objective": "Create, relate, clean, validate and query a small hotel-operations dataset using MongoDB.",
+    "document_definition": "One document in the reservations collection represents one guest booking for one room and one stay period. Other collections represent guests, rooms, service requests and payments."
+  },
+  "dataset_creation": {
+    "method": "Hand-designed synthetic sample records with deliberate data-quality issues added for cleaning practice.",
+    "generation_rules": [
+      "Use fictional guest names and example.com email addresses.",
+      "Use INR as the currency for all monetary values.",
+      "Store dates as ISO-8601 strings in this JSON file; convert them to BSON Date values during MongoDB insertion.",
+      "Each reservation references one guest and one room using ObjectId-compatible string identifiers.",
+      "A reservation may have zero or more service requests and one or more payment records.",
+      "Intentionally include duplicate, missing, inconsistent, out-of-range and broken-reference values in the raw collections."
+    ],
+    "raw_collection_counts": {
+      "guests": 5,
+      "rooms": 5,
+      "reservations": 7,
+      "service_requests": 5,
+      "payments": 5
+    },
+    "cleaned_collection_counts": {
+      "guests": 4,
+      "rooms": 5,
+      "reservations": 3,
+      "service_requests": 3,
+      "payments": 3
+    }
+  },
+  "relationships": {
+    "entities": [
+      {
+        "collection": "guests",
+        "primary_identifier": "_id",
+        "purpose": "Guest profile and contact information"
+      },
+      {
+        "collection": "rooms",
+        "primary_identifier": "_id",
+        "purpose": "Room number, category, capacity and nightly rate"
+      },
+      {
+        "collection": "reservations",
+        "primary_identifier": "_id",
+        "foreign_keys": [
+          "guest_id",
+          "room_id"
+        ],
+        "purpose": "Booking and stay details"
+      },
+      {
+        "collection": "service_requests",
+        "primary_identifier": "_id",
+        "foreign_keys": [
+          "reservation_id"
+        ],
+        "purpose": "Guest requests during a stay"
+      },
+      {
+        "collection": "payments",
+        "primary_identifier": "_id",
+        "foreign_keys": [
+          "reservation_id"
+        ],
+        "purpose": "Payment transactions against a booking"
+      }
+    ],
+    "relationship_table": [
+      {
+        "from": "guests._id",
+        "to": "reservations.guest_id",
+        "cardinality": "One guest to many reservations"
+      },
+      {
+        "from": "rooms._id",
+        "to": "reservations.room_id",
+        "cardinality": "One room to many reservations over time"
+      },
+      {
+        "from": "reservations._id",
+        "to": "service_requests.reservation_id",
+        "cardinality": "One reservation to many service requests"
+      },
+      {
+        "from": "reservations._id",
+        "to": "payments.reservation_id",
+        "cardinality": "One reservation to many payments"
+      }
+    ],
+    "embedding_and_referencing": {
+      "embedded": "The room's category and nightly rate are kept in the room document, and reservation-specific stay dates and guest count are kept in the reservation document.",
+      "referenced": "Guest, room, reservation, service request and payment records are stored in separate collections and linked by IDs.",
+      "reason": "Guest and room details can be reused across bookings; service requests and payments can grow independently. References reduce repeated data and make updates easier. Small, booking-specific details remain together in the reservation."
+    },
+    "diagram_text": "guests (1) ── (many) reservations (many) ── (1) rooms\nreservations (1) ── (many) service_requests\nreservations (1) ── (many) payments"
+  },
+  "data_dictionary": {
+    "guests": [
+      {
+        "field": "_id",
+        "meaning": "Unique guest identifier",
+        "type": "String",
+        "units_or_allowed_values": "Unique string identifier in this practice dataset (e.g., G001)",
+        "missing_valid": false
+      },
+      {
+        "field": "full_name",
+        "meaning": "Guest's full name",
+        "type": "String",
+        "units_or_allowed_values": "Non-empty text",
+        "missing_valid": false
+      },
+      {
+        "field": "email",
+        "meaning": "Guest email address",
+        "type": "String",
+        "units_or_allowed_values": "Valid email format; unique after normalisation",
+        "missing_valid": false
+      },
+      {
+        "field": "phone",
+        "meaning": "Guest contact number",
+        "type": "String",
+        "units_or_allowed_values": "10-digit Indian mobile number in this sample",
+        "missing_valid": true
+      }
+    ],
+    "rooms": [
+      {
+        "field": "_id",
+        "meaning": "Unique room record identifier",
+        "type": "String",
+        "units_or_allowed_values": "Unique string identifier in this practice dataset (e.g., G001)",
+        "missing_valid": false
+      },
+      {
+        "field": "room_number",
+        "meaning": "Visible hotel room number",
+        "type": "String",
+        "units_or_allowed_values": "Unique room number",
+        "missing_valid": false
+      },
+      {
+        "field": "category",
+        "meaning": "Room category",
+        "type": "String",
+        "units_or_allowed_values": "Standard, Deluxe, Suite",
+        "missing_valid": false
+      },
+      {
+        "field": "capacity",
+        "meaning": "Maximum number of guests",
+        "type": "Integer",
+        "units_or_allowed_values": "1–4 persons",
+        "missing_valid": false
+      },
+      {
+        "field": "nightly_rate_inr",
+        "meaning": "Price per room per night",
+        "type": "Decimal128",
+        "units_or_allowed_values": "INR; greater than 0",
+        "missing_valid": false
+      }
+    ],
+    "reservations": [
+      {
+        "field": "_id",
+        "meaning": "Unique booking identifier",
+        "type": "String",
+        "units_or_allowed_values": "Unique string identifier in this practice dataset (e.g., G001)",
+        "missing_valid": false
+      },
+      {
+        "field": "guest_id",
+        "meaning": "Reference to guests._id",
+        "type": "String",
+        "units_or_allowed_values": "Must match an existing _id in the referenced collection",
+        "missing_valid": false
+      },
+      {
+        "field": "room_id",
+        "meaning": "Reference to rooms._id",
+        "type": "String",
+        "units_or_allowed_values": "Must match an existing _id in the referenced collection",
+        "missing_valid": false
+      },
+      {
+        "field": "check_in",
+        "meaning": "Arrival date",
+        "type": "Date",
+        "units_or_allowed_values": "Valid date; earlier than check_out",
+        "missing_valid": false
+      },
+      {
+        "field": "check_out",
+        "meaning": "Departure date",
+        "type": "Date",
+        "units_or_allowed_values": "Valid date; later than check_in",
+        "missing_valid": false
+      },
+      {
+        "field": "guests_count",
+        "meaning": "Number of people on booking",
+        "type": "Integer",
+        "units_or_allowed_values": "1–4 and not above room capacity",
+        "missing_valid": false
+      },
+      {
+        "field": "status",
+        "meaning": "Booking status",
+        "type": "String",
+        "units_or_allowed_values": "confirmed, checked_in, checked_out, cancelled",
+        "missing_valid": false
+      }
+    ],
+    "service_requests": [
+      {
+        "field": "_id",
+        "meaning": "Unique service request identifier",
+        "type": "String",
+        "units_or_allowed_values": "Unique string identifier in this practice dataset (e.g., G001)",
+        "missing_valid": false
+      },
+      {
+        "field": "reservation_id",
+        "meaning": "Reference to reservations._id",
+        "type": "String",
+        "units_or_allowed_values": "Must match an existing _id in the referenced collection",
+        "missing_valid": false
+      },
+      {
+        "field": "service_type",
+        "meaning": "Requested hotel service",
+        "type": "String",
+        "units_or_allowed_values": "Housekeeping, Room Service, Maintenance, Laundry",
+        "missing_valid": false
+      },
+      {
+        "field": "request_date",
+        "meaning": "Date request was raised",
+        "type": "Date",
+        "units_or_allowed_values": "Valid ISO date",
+        "missing_valid": false
+      },
+      {
+        "field": "status",
+        "meaning": "Request progress",
+        "type": "String",
+        "units_or_allowed_values": "open, in_progress, completed",
+        "missing_valid": false
+      }
+    ],
+    "payments": [
+      {
+        "field": "_id",
+        "meaning": "Unique payment identifier",
+        "type": "String",
+        "units_or_allowed_values": "Unique string identifier in this practice dataset (e.g., G001)",
+        "missing_valid": false
+      },
+      {
+        "field": "reservation_id",
+        "meaning": "Reference to reservations._id",
+        "type": "String",
+        "units_or_allowed_values": "Must match an existing _id in the referenced collection",
+        "missing_valid": false
+      },
+      {
+        "field": "amount_inr",
+        "meaning": "Amount received",
+        "type": "Decimal128",
+        "units_or_allowed_values": "INR; greater than 0",
+        "missing_valid": false
+      },
+      {
+        "field": "method",
+        "meaning": "Payment method",
+        "type": "String",
+        "units_or_allowed_values": "cash, card, upi, bank_transfer",
+        "missing_valid": false
+      },
+      {
+        "field": "payment_date",
+        "meaning": "Date payment was received",
+        "type": "Date",
+        "units_or_allowed_values": "Valid ISO date",
+        "missing_valid": false
+      },
+      {
+        "field": "status",
+        "meaning": "Payment status",
+        "type": "String",
+        "units_or_allowed_values": "paid, pending, refunded",
+        "missing_valid": false
+      }
+    ]
+  },
+  "raw_data": {
+    "guests": [
+      {
+        "_id": "G001",
+        "full_name": "Aarav Mehta",
+        "email": "aarav.mehta@example.com",
+        "phone": "9876543210"
+      },
+      {
+        "_id": "G002",
+        "full_name": "Priya Sharma",
+        "email": "PRIYA.SHARMA@example.com",
+        "phone": "9876501234"
+      },
+      {
+        "_id": "G003",
+        "full_name": "Rohan Verma",
+        "email": "rohan.verma@example.com",
+        "phone": null
+      },
+      {
+        "_id": "G004",
+        "full_name": "Sara Khan",
+        "email": "sara.khan@example.com",
+        "phone": "9123456780"
+      },
+      {
+        "_id": "G005",
+        "full_name": "Aarav Mehta",
+        "email": "aarav.mehta@example.com",
+        "phone": "9876543210"
+      }
+    ],
+    "rooms": [
+      {
+        "_id": "RM101",
+        "room_number": "101",
+        "category": "Standard",
+        "capacity": 2,
+        "nightly_rate_inr": 2500
+      },
+      {
+        "_id": "RM102",
+        "room_number": "102",
+        "category": "Deluxe",
+        "capacity": 3,
+        "nightly_rate_inr": 3800
+      },
+      {
+        "_id": "RM201",
+        "room_number": "201",
+        "category": "Suite",
+        "capacity": 4,
+        "nightly_rate_inr": 6500
+      },
+      {
+        "_id": "RM202",
+        "room_number": "202",
+        "category": "Deluxe",
+        "capacity": 3,
+        "nightly_rate_inr": 4000
+      },
+      {
+        "_id": "RM301",
+        "room_number": "301",
+        "category": "Standard",
+        "capacity": 2,
+        "nightly_rate_inr": 2700
+      }
+    ],
+    "reservations": [
+      {
+        "_id": "R001",
+        "guest_id": "G001",
+        "room_id": "RM101",
+        "check_in": "2026-11-01",
+        "check_out": "2026-11-03",
+        "guests_count": 2,
+        "status": "confirmed"
+      },
+      {
+        "_id": "R002",
+        "guest_id": "G002",
+        "room_id": "RM102",
+        "check_in": "2026-11-05",
+        "check_out": "2026-11-08",
+        "guests_count": "2",
+        "status": "Confirmed"
+      },
+      {
+        "_id": "R003",
+        "guest_id": "G003",
+        "room_id": "RM201",
+        "check_in": "2026-11-10",
+        "check_out": "2026-11-12",
+        "guests_count": 5,
+        "status": "checked_in"
+      },
+      {
+        "_id": "R004",
+        "guest_id": "G004",
+        "room_id": "RM202",
+        "check_in": "2026-11-15",
+        "check_out": "2026-11-14",
+        "guests_count": 2,
+        "status": "confirmed"
+      },
+      {
+        "_id": "R005",
+        "guest_id": "G001",
+        "room_id": "RM301",
+        "check_in": "2026-11-20",
+        "check_out": "2026-11-22",
+        "guests_count": 1,
+        "status": "checked_out"
+      },
+      {
+        "_id": "R006",
+        "guest_id": "G999",
+        "room_id": "RM101",
+        "check_in": "2026-11-24",
+        "check_out": "2026-11-25",
+        "guests_count": 1,
+        "status": "confirmed"
+      },
+      {
+        "_id": "R007",
+        "guest_id": "G002",
+        "room_id": "RM102",
+        "check_in": "2026-11-05",
+        "check_out": "2026-11-08",
+        "guests_count": 2,
+        "status": "confirmed"
+      }
+    ],
+    "service_requests": [
+      {
+        "_id": "S001",
+        "reservation_id": "R001",
+        "service_type": "housekeeping",
+        "request_date": "2026-11-02",
+        "status": "completed"
+      },
+      {
+        "_id": "S002",
+        "reservation_id": "R002",
+        "service_type": "Room service",
+        "request_date": "2026-11-06",
+        "status": "open"
+      },
+      {
+        "_id": "S003",
+        "reservation_id": "R003",
+        "service_type": "Laundry",
+        "request_date": "2026-11-11",
+        "status": "in progress"
+      },
+      {
+        "_id": "S004",
+        "reservation_id": "R005",
+        "service_type": "Maintenance",
+        "request_date": "2026-11-21",
+        "status": "completed"
+      },
+      {
+        "_id": "S005",
+        "reservation_id": "R999",
+        "service_type": "Laundry",
+        "request_date": "2026-11-22",
+        "status": "open"
+      }
+    ],
+    "payments": [
+      {
+        "_id": "P001",
+        "reservation_id": "R001",
+        "amount_inr": 5000,
+        "method": "UPI",
+        "payment_date": "2026-11-01",
+        "status": "paid"
+      },
+      {
+        "_id": "P002",
+        "reservation_id": "R002",
+        "amount_inr": "11400",
+        "method": "card",
+        "payment_date": "2026-11-05",
+        "status": "paid"
+      },
+      {
+        "_id": "P003",
+        "reservation_id": "R003",
+        "amount_inr": -500,
+        "method": "cash",
+        "payment_date": "2026-11-10",
+        "status": "paid"
+      },
+      {
+        "_id": "P004",
+        "reservation_id": "R005",
+        "amount_inr": 5400,
+        "method": "cash",
+        "payment_date": "2026-11-20",
+        "status": "paid"
+      },
+      {
+        "_id": "P005",
+        "reservation_id": "R888",
+        "amount_inr": 2000,
+        "method": "upi",
+        "payment_date": "2026-11-20",
+        "status": "paid"
+      }
+    ]
+  },
+  "cleaning_report": {
+    "issues_found_and_actions": [
+      {
+        "issue": "Duplicate guest",
+        "found": "G001 and G005 have the same email and same profile",
+        "action": "Keep G001 and remove G005; reservations already refer to G001.",
+        "before_count": 5,
+        "after_count": 4
+      },
+      {
+        "issue": "Email case inconsistency",
+        "found": "PRIYA.SHARMA@example.com",
+        "action": "Convert email to lowercase.",
+        "before_count": 1,
+        "after_count": 1
+      },
+      {
+        "issue": "Missing phone",
+        "found": "Guest G003 has no phone",
+        "action": "Keep null because phone is optional; do not invent a value.",
+        "before_count": 1,
+        "after_count": 1
+      },
+      {
+        "issue": "Inconsistent numeric type",
+        "found": "R002.guests_count is string '2'",
+        "action": "Convert to integer 2.",
+        "before_count": 1,
+        "after_count": 1
+      },
+      {
+        "issue": "Inconsistent category spelling/case",
+        "found": "Confirmed/confirmed; housekeeping/Room service; in progress",
+        "action": "Standardise statuses and service types to approved lowercase or title-case values.",
+        "before_count": 3,
+        "after_count": 3
+      },
+      {
+        "issue": "Invalid guest count",
+        "found": "R003 has 5 guests but room RM201 capacity is 4",
+        "action": "Exclude R003 from the cleaned sample pending booking correction.",
+        "before_count": 1,
+        "after_count": 0
+      },
+      {
+        "issue": "Invalid date range",
+        "found": "R004 check_out is before check_in",
+        "action": "Exclude R004 pending confirmation of the correct departure date.",
+        "before_count": 1,
+        "after_count": 0
+      },
+      {
+        "issue": "Broken guest reference",
+        "found": "R006 refers to G999, which does not exist",
+        "action": "Exclude R006 until a valid guest record is supplied.",
+        "before_count": 1,
+        "after_count": 0
+      },
+      {
+        "issue": "Duplicate reservation",
+        "found": "R002 and R007 are duplicate booking details",
+        "action": "Keep R002 and remove R007; then quarantine R003, R004 and R006 for other integrity errors.",
+        "before_count": 7,
+        "after_count": 1
+      },
+      {
+        "issue": "Broken service reference",
+        "found": "S005 refers to reservation R999",
+        "action": "Remove S005.",
+        "before_count": 5,
+        "after_count": 4
+      },
+      {
+        "issue": "Broken payment reference",
+        "found": "P005 refers to reservation R888",
+        "action": "Remove P005.",
+        "before_count": 5,
+        "after_count": 4
+      },
+      {
+        "issue": "Negative payment",
+        "found": "P003 amount is -500",
+        "action": "Remove P003 pending transaction verification.",
+        "before_count": 4,
+        "after_count": 3
+      },
+      {
+        "issue": "String amount",
+        "found": "P002 amount is string '11400'",
+        "action": "Convert to Decimal128(11400.00).",
+        "before_count": 1,
+        "after_count": 1
+      }
+    ],
+    "cleaning_policy": "Do not fabricate missing personal/contact or transaction information. Quarantine records with material integrity errors rather than silently guessing corrections.",
+    "final_counts_after_quarantine": {
+      "guests": 4,
+      "rooms": 5,
+      "reservations": 3,
+      "service_requests": 3,
+      "payments": 3
+    },
+    "note": "Final counts are after duplicate removal and quarantine of invalid records, including dependent service/payment records."
+  },
+  "cleaned_data": {
+    "guests": [
+      {
+        "_id": "G001",
+        "full_name": "Aarav Mehta",
+        "email": "aarav.mehta@example.com",
+        "phone": "9876543210"
+      },
+      {
+        "_id": "G002",
+        "full_name": "Priya Sharma",
+        "email": "priya.sharma@example.com",
+        "phone": "9876501234"
+      },
+      {
+        "_id": "G003",
+        "full_name": "Rohan Verma",
+        "email": "rohan.verma@example.com",
+        "phone": null
+      },
+      {
+        "_id": "G004",
+        "full_name": "Sara Khan",
+        "email": "sara.khan@example.com",
+        "phone": "9123456780"
+      }
+    ],
+    "rooms": [
+      {
+        "_id": "RM101",
+        "room_number": "101",
+        "category": "Standard",
+        "capacity": 2,
+        "nightly_rate_inr": 2500
+      },
+      {
+        "_id": "RM102",
+        "room_number": "102",
+        "category": "Deluxe",
+        "capacity": 3,
+        "nightly_rate_inr": 3800
+      },
+      {
+        "_id": "RM201",
+        "room_number": "201",
+        "category": "Suite",
+        "capacity": 4,
+        "nightly_rate_inr": 6500
+      },
+      {
+        "_id": "RM202",
+        "room_number": "202",
+        "category": "Deluxe",
+        "capacity": 3,
+        "nightly_rate_inr": 4000
+      },
+      {
+        "_id": "RM301",
+        "room_number": "301",
+        "category": "Standard",
+        "capacity": 2,
+        "nightly_rate_inr": 2700
+      }
+    ],
+    "reservations": [
+      {
+        "_id": "R001",
+        "guest_id": "G001",
+        "room_id": "RM101",
+        "check_in": "2026-11-01",
+        "check_out": "2026-11-03",
+        "guests_count": 2,
+        "status": "confirmed"
+      },
+      {
+        "_id": "R002",
+        "guest_id": "G002",
+        "room_id": "RM102",
+        "check_in": "2026-11-05",
+        "check_out": "2026-11-08",
+        "guests_count": 2,
+        "status": "confirmed"
+      },
+      {
+        "_id": "R005",
+        "guest_id": "G001",
+        "room_id": "RM301",
+        "check_in": "2026-11-20",
+        "check_out": "2026-11-22",
+        "guests_count": 1,
+        "status": "checked_out"
+      }
+    ],
+    "service_requests": [
+      {
+        "_id": "S001",
+        "reservation_id": "R001",
+        "service_type": "Housekeeping",
+        "request_date": "2026-11-02",
+        "status": "completed"
+      },
+      {
+        "_id": "S002",
+        "reservation_id": "R002",
+        "service_type": "Room Service",
+        "request_date": "2026-11-06",
+        "status": "open"
+      },
+      {
+        "_id": "S004",
+        "reservation_id": "R005",
+        "service_type": "Maintenance",
+        "request_date": "2026-11-21",
+        "status": "completed"
+      }
+    ],
+    "payments": [
+      {
+        "_id": "P001",
+        "reservation_id": "R001",
+        "amount_inr": 5000,
+        "method": "upi",
+        "payment_date": "2026-11-01",
+        "status": "paid"
+      },
+      {
+        "_id": "P002",
+        "reservation_id": "R002",
+        "amount_inr": 11400,
+        "method": "card",
+        "payment_date": "2026-11-05",
+        "status": "paid"
+      },
+      {
+        "_id": "P004",
+        "reservation_id": "R005",
+        "amount_inr": 5400,
+        "method": "cash",
+        "payment_date": "2026-11-20",
+        "status": "paid"
+      }
+    ]
+  },
+  "mongodb_commands": {
+    "setup_note": "Run in mongosh. This beginner dataset uses readable string IDs (such as G001 and R001), rather than ObjectId, so references are easy to inspect. ISO date strings are converted to BSON Date values with ISODate() in the insertion commands. Monetary amounts are numeric in the runnable sample; use Decimal128 for production-grade currency precision.",
+    "create_database": "use cedar_crown_hotel",
+    "create_collections": [
+      "db.createCollection('guests')",
+      "db.createCollection('rooms')",
+      "db.createCollection('reservations')",
+      "db.createCollection('service_requests')",
+      "db.createCollection('payments')"
+    ],
+    "insert_clean_data": [
+      "db.guests.insertMany([",
+      "  {_id:'G001',full_name:'Aarav Mehta',email:'aarav.mehta@example.com',phone:'9876543210'},",
+      "  {_id:'G002',full_name:'Priya Sharma',email:'priya.sharma@example.com',phone:'9876501234'},",
+      "  {_id:'G003',full_name:'Rohan Verma',email:'rohan.verma@example.com',phone:null},",
+      "  {_id:'G004',full_name:'Sara Khan',email:'sara.khan@example.com',phone:'9123456780'}",
+      "])",
+      "db.rooms.insertMany([",
+      "  {_id:'RM101',room_number:'101',category:'Standard',capacity:2,nightly_rate_inr:2500},",
+      "  {_id:'RM102',room_number:'102',category:'Deluxe',capacity:3,nightly_rate_inr:3800},",
+      "  {_id:'RM201',room_number:'201',category:'Suite',capacity:4,nightly_rate_inr:6500},",
+      "  {_id:'RM202',room_number:'202',category:'Deluxe',capacity:3,nightly_rate_inr:4000},",
+      "  {_id:'RM301',room_number:'301',category:'Standard',capacity:2,nightly_rate_inr:2700}",
+      "])",
+      "db.reservations.insertMany([",
+      "  {_id:'R001',guest_id:'G001',room_id:'RM101',check_in:ISODate('2026-11-01'),check_out:ISODate('2026-11-03'),guests_count:2,status:'confirmed'},",
+      "  {_id:'R002',guest_id:'G002',room_id:'RM102',check_in:ISODate('2026-11-05'),check_out:ISODate('2026-11-08'),guests_count:2,status:'confirmed'},",
+      "  {_id:'R005',guest_id:'G001',room_id:'RM301',check_in:ISODate('2026-11-20'),check_out:ISODate('2026-11-22'),guests_count:1,status:'checked_out'}",
+      "])",
+      "db.service_requests.insertMany([",
+      "  {_id:'S001',reservation_id:'R001',service_type:'Housekeeping',request_date:ISODate('2026-11-02'),status:'completed'},",
+      "  {_id:'S002',reservation_id:'R002',service_type:'Room Service',request_date:ISODate('2026-11-06'),status:'open'},",
+      "  {_id:'S004',reservation_id:'R005',service_type:'Maintenance',request_date:ISODate('2026-11-21'),status:'completed'}",
+      "])",
+      "db.payments.insertMany([",
+      "  {_id:'P001',reservation_id:'R001',amount_inr:5000,method:'upi',payment_date:ISODate('2026-11-01'),status:'paid'},",
+      "  {_id:'P002',reservation_id:'R002',amount_inr:11400,method:'card',payment_date:ISODate('2026-11-05'),status:'paid'},",
+      "  {_id:'P004',reservation_id:'R005',amount_inr:5400,method:'cash',payment_date:ISODate('2026-11-20'),status:'paid'}",
+      "])"
+    ],
+    "basic_queries": [
+      {
+        "purpose": "Show all reservations",
+        "command": "db.reservations.find()"
+      },
+      {
+        "purpose": "Filter confirmed bookings",
+        "command": "db.reservations.find({status:'confirmed'})"
+      },
+      {
+        "purpose": "Find Deluxe rooms",
+        "command": "db.rooms.find({category:'Deluxe'})"
+      },
+      {
+        "purpose": "Projection: show only guest name and email",
+        "command": "db.guests.find({}, {_id:0,full_name:1,email:1})"
+      },
+      {
+        "purpose": "Sort rooms by nightly rate, highest first",
+        "command": "db.rooms.find().sort({nightly_rate_inr:-1})"
+      },
+      {
+        "purpose": "Count checked-out reservations",
+        "command": "db.reservations.countDocuments({status:'checked_out'})"
+      },
+      {
+        "purpose": "Count rooms by category",
+        "command": "db.rooms.aggregate([{$group:{_id:'$category',total_rooms:{$sum:1}}}])"
+      },
+      {
+        "purpose": "Find rooms costing more than INR 3000 per night",
+        "command": "db.rooms.find({nightly_rate_inr:{$gt:3000}})"
+      },
+      {
+        "purpose": "Find reservations with more than one guest",
+        "command": "db.reservations.find({guests_count:{$gt:1}})"
+      }
+    ],
+    "relationship_aware_queries": [
+      {
+        "purpose": "Join reservations with guest details",
+        "command": "db.reservations.aggregate([{$lookup:{from:'guests',localField:'guest_id',foreignField:'_id',as:'guest'}},{$unwind:'$guest'},{$project:{_id:1,status:1,check_in:1,check_out:1,guest_name:'$guest.full_name',guest_email:'$guest.email'}}])",
+        "explanation": "$lookup matches reservations.guest_id with guests._id so the booking output includes the guest's name and email."
+      },
+      {
+        "purpose": "Join reservations with room details",
+        "command": "db.reservations.aggregate([{$lookup:{from:'rooms',localField:'room_id',foreignField:'_id',as:'room'}},{$unwind:'$room'},{$project:{_id:1,room_number:'$room.room_number',category:'$room.category',nightly_rate_inr:'$room.nightly_rate_inr',status:1}}])",
+        "explanation": "Shows the room number, category and room rate attached to each booking."
+      },
+      {
+        "purpose": "Show each reservation with its service requests",
+        "command": "db.reservations.aggregate([{$lookup:{from:'service_requests',localField:'_id',foreignField:'reservation_id',as:'requests'}},{$project:{status:1,request_count:{$size:'$requests'},requests:1}}])",
+        "explanation": "A reservation can have multiple service requests; $lookup returns them as an array."
+      },
+      {
+        "purpose": "Calculate total paid amount per reservation",
+        "command": "db.payments.aggregate([{$match:{status:'paid'}},{$group:{_id:'$reservation_id',total_paid_inr:{$sum:'$amount_inr'}}},{$sort:{total_paid_inr:-1}}])",
+        "explanation": "Groups payment documents by reservation and sums the amounts for paid transactions."
+      }
+    ],
+    "data_quality_checks": [
+      {
+        "purpose": "Check duplicate guest emails",
+        "command": "db.guests.aggregate([{$group:{_id:{$toLower:'$email'},count:{$sum:1},ids:{$push:'$_id'}}},{$match:{count:{$gt:1}}}])"
+      },
+      {
+        "purpose": "Find missing or null phone numbers",
+        "command": "db.guests.find({$or:[{phone:null},{phone:{$exists:false}}]})"
+      },
+      {
+        "purpose": "Find invalid guest counts",
+        "command": "db.reservations.find({guests_count:{$not:{$type:'int'}}})"
+      },
+      {
+        "purpose": "Find invalid date order",
+        "command": "db.reservations.find({$expr:{$gte:['$check_in','$check_out']}})"
+      },
+      {
+        "purpose": "Find payments with non-positive amounts",
+        "command": "db.payments.find({amount_inr:{$lte:0}})"
+      }
+    ],
+    "indexes_and_validation": [
+      "db.guests.createIndex({email:1},{unique:true})",
+      "db.rooms.createIndex({room_number:1},{unique:true})",
+      "db.reservations.createIndex({guest_id:1})",
+      "db.reservations.createIndex({room_id:1})",
+      "db.service_requests.createIndex({reservation_id:1})",
+      "db.payments.createIndex({reservation_id:1})"
+    ]
+  },
+  "expected_learning_outcomes": [
+    "Understand collections, documents and fields.",
+    "Identify primary identifiers and references between collections.",
+    "Explain embedded versus referenced document design.",
+    "Detect and handle duplicates, missing values, inconsistent types, invalid ranges and broken references.",
+    "Use find, filters, projections, sorting, countDocuments, aggregation and $lookup."
+  ],
+  "submission_guidance": [
+    "Upload this JSON file to GitHub.",
+    "In your GitHub README, explain that the dataset is synthetic and list the collections.",
+    "Run the mongosh commands in the mongodb_commands section in order.",
+    "Take screenshots of successful inserts and query outputs for the assignment submission.",
+    "If your instructor expects a separate written report, use the sections in this JSON as the report structure."
+  ]
+}
